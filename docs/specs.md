@@ -251,7 +251,7 @@ The device is a TCP server on port 7777 and accepts up to four PCs. It sends pla
 | Line | When | Content |
 | --- | --- | --- |
 | `PING` | On connection, then every 5 s | Shows the link is alive |
-| `SQUILLO <id> <age>` | On a ring | Unique ring ID and its age in seconds |
+| `RING <id> <age>` | On a ring | Unique ring ID and its age in seconds |
 
 A PC that connects within 60 seconds of a ring receives that ring. The ID prevents duplicates after a reconnection.
 
@@ -340,7 +340,7 @@ dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
 ```
 
 2. Copy the `publish` folder to its final location and start `Intercom.exe`.
-3. Choose “Prova notifica”, then turn on “Avvia con Windows”.
+3. Choose “Test notification”, then turn on “Start with Windows”.
 
 If the device is on an isolated guest or IoT network, the router must allow the PC to reach it on port 7777.
 
