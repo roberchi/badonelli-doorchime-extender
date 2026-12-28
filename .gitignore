@@ -25,3 +25,6 @@ Thumbs.db
 *.tmp
 *.swp
 *~
+
+# Local secrets
+password.txt

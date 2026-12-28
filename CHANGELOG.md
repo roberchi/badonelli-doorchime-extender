@@ -5,6 +5,7 @@ Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
 ## Unreleased
 
 ### Added
+- `password.txt` is ignored by git, for local notes about the portal password.
 - GitHub Actions pipeline (`.github/workflows/release.yml`): builds the firmware and the Windows program on every push and pull request, and on `main` publishes a GitHub release for each component whose version has no release yet.
 
 ## [firmware 0.2.0] - 2026-12-28
