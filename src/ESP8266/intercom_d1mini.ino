@@ -1,6 +1,7 @@
 // Intercom detection, wireless chime, iPhone, Windows PCs, and configuration portal.
 #include <ESP8266WiFi.h>
 #include <ESP8266mDNS.h>
+#include <ArduinoOTA.h>
 #include <Ticker.h>
 #include <user_interface.h>
 #include "version.h"
@@ -138,6 +139,12 @@ void setup() {
 
   portal::begin();
   pc::begin();
+  // Network upload from PlatformIO (espota); the password is the portal password.
+  ArduinoOTA.setHostname(cfg.deviceName);
+  ArduinoOTA.setPassword(cfg.portalPassword);
+  ArduinoOTA.onStart([] { moveRelay(false); Serial.println("OTA update started"); });
+  ArduinoOTA.onEnd([] { Serial.println("OTA update finished"); });
+  ArduinoOTA.begin(false);
   if (!microphone::start())
     Serial.println("Error: audio input was not started");
 }
@@ -145,6 +152,7 @@ void setup() {
 void loop() {
   if (microphone::read()) ring("intercom");
   portal::cycle();
+  ArduinoOTA.handle();
   pc::cycle();
   notifications::cycle();
   manageNetwork();

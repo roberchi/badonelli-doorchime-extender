@@ -1,0 +1,123 @@
+name: Build and release
+
+# Every push and pull request builds the firmware and the Windows program.
+# A push to main also publishes a GitHub release for each component whose version
+# (src/ESP8266/version.h, src/win/IntercomWindows.csproj) has no release yet.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read firmware version
+        id: version
+        run: |
+          v=$(sed -n 's/^#define FIRMWARE_VERSION "\(.*\)"/\1/p' src/ESP8266/version.h)
+          test -n "$v" || { echo "FIRMWARE_VERSION not found"; exit 1; }
+          echo "value=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini') }}
+
+      - name: Build
+        run: |
+          pip install platformio
+          pio run -e d1_mini
+
+      - name: Collect
+        run: |
+          mkdir dist
+          cp .pio/build/d1_mini/firmware.bin "dist/intercom_d1mini-${{ steps.version.outputs.value }}.bin"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: dist/*.bin
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Read Windows version
+        id: version
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/win/IntercomWindows.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if (-not $v) { throw "Version not found in IntercomWindows.csproj" }
+          "value=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Publish
+        run: >
+          dotnet publish src/win/IntercomWindows.csproj -c Release -r win-x64
+          --self-contained -p:PublishSingleFile=true -p:DebugType=none -o publish
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path publish/* -DestinationPath "dist/Intercom-windows-${{ steps.version.outputs.value }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: [firmware, windows]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Publish releases for new versions
+        run: |
+          publish() {  # component, version, file
+            tag="$1-v$2"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag already released, skipping"; return
+            fi
+            awk -v h="## [$1 $2]" 'index($0,h)==1{p=1;next} /^## /{p=0} p' CHANGELOG.md > notes.md
+            [ -s notes.md ] || echo "See CHANGELOG.md" > notes.md
+            gh release create "$tag" "$3" --target "$GITHUB_SHA" --title "$1 $2" --notes-file notes.md
+          }
+          fw=$(ls dist/firmware/*.bin)
+          fwv=$(basename "$fw" .bin); fwv=${fwv##*-}
+          win=$(ls dist/windows/*.zip)
+          winv=$(basename "$win" .zip); winv=${winv##*-}
+          publish firmware "$fwv" "$fw"
+          publish windows "$winv" "$win"

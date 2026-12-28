@@ -282,6 +282,7 @@ The device makes one HTTP GET to the configured address, with a 3-second timeout
 | `/` | GET | On the setup network: Wi-Fi setup page. On the home network: settings and live status |
 | `/settings` | GET | Settings and live status (also from the setup network) |
 | `/wifi` | POST | Save the home Wi-Fi from the setup page and restart |
+| `/update` | GET, POST | Firmware update: upload a `.bin` file. Needs the login and the page token, also on the setup network |
 | `/save` | POST | Save settings |
 | `/status` | GET | Live status as JSON |
 | `/networks` | GET | Nearby Wi-Fi networks as JSON |
@@ -300,6 +301,7 @@ The device is meant for a trusted home network. Do not open any router port towa
 - **Factory password:** it is the same on every device running this firmware. The portal shows a warning until it is changed.
 - **Saved secrets:** the portal never sends saved passwords or Pushover keys back to the browser. They are stored unencrypted in flash, so anyone holding the device could read them.
 - **Commands:** saving, testing, restarting and resetting need a token from the current page, which stops other websites from triggering them.
+- **Firmware update:** the update page needs the portal login and a token from the current page. PlatformIO network upload (port 8266) is protected by the same password. Anyone who knows the password can install any firmware, so change the factory password.
 - **Pushover:** the connection is encrypted and the server’s certificate is checked. If Pushover changes certificate authority, sending fails until the firmware is updated or the check is turned off.
 
 Two channels are not encrypted: the portal uses HTTP, and any device on the home network can connect to port 7777 and see when the intercom rings.
@@ -313,11 +315,11 @@ Build and test one stage at a time, so a fault is easy to locate.
 Use either method:
 
 - **Arduino IDE:** install the `esp8266` boards package 3.1.2, select “LOLIN(WEMOS) D1 R2 & mini”, open `src/intercom_d1mini.ino` and upload.
-- **Prebuilt file:** run the command below, replacing `COM3` with the actual port.
+- **Prebuilt file:** download `intercom_d1mini-x.y.z.bin` from the latest `firmware-v…` release on GitHub, then run the command below, replacing `COM3` with the actual port. Once the device is running, later versions can be installed without a cable from the portal page `/update`.
 
 ```
 pip install esptool
-esptool --port COM3 write_flash 0x0 intercom_d1mini.bin
+esptool --port COM3 write_flash 0x0 intercom_d1mini-x.y.z.bin
 ```
 
 ### Commission the device

@@ -25,6 +25,10 @@ Rules:
 - If a commit changes both components, write one section for each.
 - The commit message starts with the new version, for example `firmware 0.1.1: fix Test ring button`.
 
+## Releases
+
+Pushing to `main` runs `.github/workflows/release.yml`. It builds the firmware (`intercom_d1mini-x.y.z.bin`) and the Windows program (`Intercom-windows-x.y.z.zip`), then creates a GitHub release `firmware-vx.y.z` or `windows-vx.y.z` for each version that has none yet, using the matching `CHANGELOG.md` section as release notes. So the changelog heading must be exactly `## [firmware x.y.z]` or `## [windows x.y.z]`, and a version must never be reused: an already released version is silently skipped.
+
 ## Documentation
 
 When behaviour changes, update `docs/specs.md` and the READMEs in the same commit.

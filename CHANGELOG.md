@@ -2,6 +2,23 @@
 
 Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
 
+## Unreleased
+
+### Added
+- GitHub Actions pipeline (`.github/workflows/release.yml`): builds the firmware and the Windows program on every push and pull request, and on `main` publishes a GitHub release for each component whose version has no release yet.
+
+## [firmware 0.2.0] - 2026-12-28
+
+### Added
+- Over-the-air update. Portal page `/update` (login required) installs a `.bin` file, for example the one attached to a GitHub release; settings are kept. PlatformIO can also upload over the network with the `d1_mini_ota` environment, using the portal password.
+- The portal shows the installed firmware version.
+
+## [windows 0.2.0] - 2026-12-28
+
+### Added
+- Menu option "Play intercom ringtone": plays the embedded intercom recording instead of the standard notification sound, even when Windows notifications are silenced. Off by default.
+- Application icon and a bell logo in the notification.
+
 ## [firmware 0.1.0] - 2026-12-28
 
 First version tested on a real D1 mini with the INMP441 microphone and the recorded intercom ringtone.

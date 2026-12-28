@@ -3,6 +3,8 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 #include <DNSServer.h>
+#include <Updater.h>
+#include "version.h"
 #include "config.h"
 #include "microphone.h"
 #include "notifications.h"
@@ -178,10 +180,12 @@ inline void page(const String& notice = "", bool error = false) {
     "<dt>Purity</dt><dd id=\"purity\">-</dd>"
     "<dt>Tone changes</dt><dd id=\"changes\">-</dd>"
     "<dt>Connected PCs</dt><dd id=\"pcs\">-</dd>"
-    "<dt>Free memory</dt><dd id=\"memory\">-</dd></dl>"
+    "<dt>Free memory</dt><dd id=\"memory\">-</dd>"
+    "<dt>Firmware</dt><dd>" FIRMWARE_VERSION "</dd></dl>"
     "<button type=\"button\" class=\"p\" onclick=\"runAction('test')\">Test ring</button>"
     "<button type=\"button\" onclick=\"runAction('restart')\">Restart</button>"
     "<button type=\"button\" onclick=\"confirm('Erase all settings?')&&runAction('reset')\">Reset</button>"
+    "<p><a href=\"/update\">Update firmware</a></p>"
     "<div id=\"message\"></div></div>"
     "<form method=\"post\" action=\"/save\"><input type=\"hidden\" name=\"csrfToken\" value=\""));
   web.sendContent(csrfToken);
@@ -278,6 +282,67 @@ inline void saveWifi() {
       "<p>The device is restarting and joining the network. This setup network will close; "
       "reconnect your phone to your home Wi-Fi. The device will be at "
       "<b>http://intercom.local</b></p>"));
+}
+
+// Firmware update over Wi-Fi: upload a .bin built by PlatformIO or taken from a GitHub release.
+inline bool updateOk = false;
+inline String updateError;
+
+// The login and the page token are both required; the setup network gets no exception.
+inline bool updateAllowed() {
+  return web.authenticate("admin", cfg.portalPassword) &&
+         web.arg("csrfToken") == csrfToken;
+}
+
+inline void updatePage() {
+  if (!web.authenticate("admin", cfg.portalPassword)) {
+    web.requestAuthentication();
+    return;
+  }
+  web.sendHeader("Cache-Control", "no-store");
+  String html = F("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "<title>Firmware update</title><body style=\"font:17px system-ui;margin:0;background:#eef1f4\">"
+    "<main style=\"max-width:480px;margin:auto;padding:16px\"><h1>Firmware update</h1>"
+    "<p>Installed version: <b>" FIRMWARE_VERSION "</b></p>"
+    "<p>Choose the <code>.bin</code> file from the GitHub release. The device restarts when done; "
+    "settings are kept. Do not unplug it during the update.</p>"
+    "<form method=\"post\" enctype=\"multipart/form-data\" action=\"/update?csrfToken=");
+  html += csrfToken;
+  html += F("\"><p><input type=\"file\" name=\"firmware\" accept=\".bin\" required></p>"
+    "<p><button style=\"font:inherit;padding:10px 16px\">Upload and install</button></p></form>"
+    "<p><a href=\"/settings\">Back</a></p></main></html>");
+  web.send(200, "text/html", html);
+}
+
+inline void updateUpload() {
+  HTTPUpload& upload = web.upload();
+  if (upload.status == UPLOAD_FILE_START) {
+    updateOk = false;
+    updateError = "";
+    if (!updateAllowed()) { updateError = F("not authorized"); return; }
+    uint32_t space = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
+    if (!Update.begin(space)) updateError = Update.getErrorString();
+  } else if (upload.status == UPLOAD_FILE_WRITE && !updateError.length()) {
+    if (Update.write(upload.buf, upload.currentSize) != upload.currentSize)
+      updateError = Update.getErrorString();
+  } else if (upload.status == UPLOAD_FILE_END && !updateError.length()) {
+    if (Update.end(true)) updateOk = true;
+    else updateError = Update.getErrorString();
+  } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    Update.end();
+  }
+}
+
+inline void updateDone() {
+  if (!updateOk && updateError == F("not authorized")) {
+    web.send(403, "text/plain", F("Not authorized or page expired; reload it"));
+    return;
+  }
+  web.send(updateOk ? 200 : 500, "text/plain",
+           updateOk ? String(F("Update installed. Restarting; reload the page in 20 seconds.")) :
+                      String(F("Update failed: ")) + updateError);
+  if (updateOk) restartAt = millis() + 1500;
 }
 
 inline void save() {
@@ -451,6 +516,8 @@ inline void begin() {
   });
   web.on("/settings", HTTP_GET, [] { if (authorized()) page(); });
   web.on("/wifi", HTTP_POST, saveWifi);
+  web.on("/update", HTTP_GET, updatePage);
+  web.on("/update", HTTP_POST, updateDone, updateUpload);
   web.on("/save", HTTP_POST, save);
   web.on("/save", HTTP_GET, [] {
     web.sendHeader("Location", "/");

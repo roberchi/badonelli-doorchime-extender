@@ -37,6 +37,13 @@ Use short microphone wires (about 10 cm). A 100 kOhm resistor from D6 to ground 
 
 `pio run -t upload` builds and flashes (`platformio.ini` at the repository root). The `d1_mini_debug` environment also prints microphone levels and HTTP requests on the serial port at 115200.
 
+## Update over Wi-Fi (OTA)
+
+- From a browser: open `http://intercom.local/update`, log in (`admin` and the portal password), choose the `.bin` file and press Upload. The `.bin` is attached to each `firmware-v…` release on GitHub, or built by `pio run`. Settings are kept.
+- From PlatformIO: `pio run -e d1_mini_ota -t upload --upload-port <device IP> --upload-flags=--auth=<portal password>`.
+
+The first installation, or a recovery after a bad update, still needs the USB cable.
+
 ## Reopen the setup network
 
 Press RESET twice, about 1 to 2 seconds apart. The setup network closes after 10 minutes with no connected device or after another RESET.
