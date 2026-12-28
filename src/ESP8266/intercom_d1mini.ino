@@ -3,6 +3,7 @@
 #include <ESP8266mDNS.h>
 #include <Ticker.h>
 #include <user_interface.h>
+#include "version.h"
 #include "config.h"
 #include "detector.h"
 #include "microphone.h"
@@ -48,7 +49,9 @@ void restart() {
 
 void ring(const char* source) {
   uint32_t now = millis();
-  if (ringCount && now - lastRing < (uint32_t)cfg.ringPauseMs) return;
+  // A manual test from the portal is never suppressed by the pause.
+  if (strcmp(source, "test") && ringCount &&
+      now - lastRing < (uint32_t)cfg.ringPauseMs) return;
   lastRing = now;
   ringCount++;
   moveRelay(true);
@@ -116,6 +119,7 @@ void setup() {
   system_update_cpu_freq(160);
   Serial.begin(115200);
   Serial.println();
+  Serial.println("Intercom firmware " FIRMWARE_VERSION);
   loadConfig();
   digitalWrite(PIN_RELAY, cfg.relayActiveHigh ? LOW : HIGH);
   pinMode(PIN_RELAY, OUTPUT);
@@ -144,6 +148,16 @@ void loop() {
   pc::cycle();
   notifications::cycle();
   manageNetwork();
+#ifdef DEBUG_AUDIO
+  static uint32_t lastDebug = 0;
+  if (millis() - lastDebug > 500) {
+    lastDebug = millis();
+    Serial.printf("mic L=%.4f R=%.4f | max level=%.4f purity=%.2f changes=%d\n",
+                  channelLevels[0], channelLevels[1], maximumLevel,
+                  maximumPurity, maximumChanges);
+    microphone::resetMaximums();
+  }
+#endif
   if (mdnsActive) MDNS.update();
   digitalWrite(PIN_LED,
                portal::isAPActive || relayClosed ? LOW : HIGH);

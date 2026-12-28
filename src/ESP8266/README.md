@@ -24,13 +24,18 @@ Use short microphone wires (about 10 cm). A 100 kOhm resistor from D6 to ground 
 
 ## Initial configuration
 
-1. Join `Intercom-XXXX` from a phone using the factory password `intercom1234`.
+1. Join `Intercom-XXXX` from a phone. The network is open, with no password.
 2. Open `http://192.168.4.1` if the captive portal does not open automatically.
-3. Set the home Wi-Fi and a new portal password, then save.
+3. Tap the home Wi-Fi in the list, enter its password and press Connect. The device restarts.
+   Advanced settings are at `http://192.168.4.1/settings`.
 4. After the restart, open `http://intercom.local`.
    - Username: `admin`
-   - Password: the portal password
+   - Password: `intercom1234` until you change it under Network > Portal password
 5. Enter the Pushover keys and select `Test ring`.
+
+## PlatformIO
+
+`pio run -t upload` builds and flashes (`platformio.ini` at the repository root). The `d1_mini_debug` environment also prints microphone levels and HTTP requests on the serial port at 115200.
 
 ## Reopen the setup network
 

@@ -192,7 +192,7 @@ Every setting is edited in the web portal, whose labels are in Italian. The tabl
 | Gateway | Required with a fixed IP | Empty |
 | Subnet mask | Subnet mask | 255.255.255.0 |
 | DNS | Empty means same as the gateway | Empty |
-| Portal password | Portal and setup network password, 8 to 32 characters | Factory value; change it at first setup |
+| Portal password | Password of the portal on the home network, 8 to 32 characters | Factory value; change it at first setup |
 
 ### iPhone notification
 
@@ -278,7 +278,9 @@ The device makes one HTTP GET to the configured address, with a 3-second timeout
 
 | Path | Method | Purpose |
 | --- | --- | --- |
-| `/` | GET | Settings and live status |
+| `/` | GET | On the setup network: Wi-Fi setup page. On the home network: settings and live status |
+| `/settings` | GET | Settings and live status (also from the setup network) |
+| `/wifi` | POST | Save the home Wi-Fi from the setup page and restart |
 | `/save` | POST | Save settings |
 | `/status` | GET | Live status as JSON |
 | `/networks` | GET | Nearby Wi-Fi networks as JSON |
@@ -293,7 +295,7 @@ The setup network is named `Intercom-` plus four characters, and its portal is a
 The device is meant for a trusted home network. Do not open any router port towards it.
 
 - **Audio:** it is analysed in memory and never stored or sent.
-- **Portal access:** from the home network it asks for user `admin` and the portal password. On the setup network, the Wi-Fi password already controls access.
+- **Portal access:** from the home network it asks for user `admin` and the portal password. The setup network is open (no password) and the portal needs no login there, so it is reachable only while the setup network is on: after a double RESET, or until a Wi-Fi network is saved.
 - **Factory password:** it is the same on every device running this firmware. The portal shows a warning until it is changed.
 - **Saved secrets:** the portal never sends saved passwords or Pushover keys back to the browser. They are stored unencrypted in flash, so anyone holding the device could read them.
 - **Commands:** saving, testing, restarting and resetting need a token from the current page, which stops other websites from triggering them.
@@ -320,8 +322,8 @@ esptool --port COM3 write_flash 0x0 intercom_d1mini.bin
 ### Commission the device
 
 1. Connect only the microphone to the D1 mini and power it by USB.
-2. Join the `Intercom-` network from a phone, using the factory password `intercom1234`. The portal opens by itself.
-3. Set the home Wi-Fi and a new portal password, then save. The device restarts.
+2. Join the open `Intercom-` network from a phone. The setup page opens by itself and lists nearby networks.
+3. Tap the home network, enter its password and press Connect. The device restarts. Later, open `http://intercom.local` (user `admin`, factory password `intercom1234`) and set a new portal password under Network.
 4. Open `http://intercom.local` and check that the microphone level rises when you speak.
 5. Add the transistor, diode and relay. Press “Test ring” and listen for the click.
 6. Set the step-up to 12 V with a multimeter, before connecting the remote.

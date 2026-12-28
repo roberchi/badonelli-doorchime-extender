@@ -1,0 +1,28 @@
+# Changelog
+
+Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
+
+## [firmware 0.1.0] - 2026-12-28
+
+First version tested on a real D1 mini with the INMP441 microphone and the recorded intercom ringtone.
+
+### Added
+- PlatformIO project (`platformio.ini`) with a `d1_mini_debug` environment that prints microphone levels and HTTP requests on the serial port.
+- Setup page on the setup network: list of nearby Wi-Fi networks, password field and Connect button. Advanced settings moved to `/settings`.
+- Firmware version printed at boot.
+
+### Changed
+- The setup network `Intercom-XXXX` is now open, without a password. The portal password protects only the home network.
+- The factory-password warning is shown only on the home network.
+- Test ring from the portal is no longer suppressed by the 10-second pause after a ring.
+- Portal buttons restyled; the Test ring button is highlighted.
+
+### Fixed
+- Build failure on ESP8266: the `PI` constant clashed with the Arduino macro.
+- Portal page was cut off after the status card (empty chunk ended the response), so the settings form and live values never appeared.
+- Test ring, Restart and Reset buttons did nothing in current browsers: the `command` function name clashed with the button's own `command` property.
+
+## [windows 0.1.0] - 2026-12-28
+
+### Added
+- Version number set in the project file. No code change; the toast on a ring and on "Test notification" was confirmed on a real PC.

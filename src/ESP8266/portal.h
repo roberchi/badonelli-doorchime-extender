@@ -46,6 +46,10 @@ inline bool fromAP() {
 }
 
 inline bool authorized(bool command = false) {
+#ifdef DEBUG_AUDIO
+  Serial.printf("HTTP %s %s from %s\n", web.method() == HTTP_POST ? "POST" : "GET",
+                web.uri().c_str(), web.client().remoteIP().toString().c_str());
+#endif
   if (!fromAP() &&
       !web.authenticate("admin", cfg.portalPassword)) {
     web.requestAuthentication();
@@ -153,8 +157,9 @@ inline void page(const String& notice = "", bool error = false) {
       "label{display:block;margin:12px 0}label.k{display:flex;gap:10px}"
       "input,select{width:100%;font:inherit;padding:9px;margin-top:4px}"
       "input[type=checkbox]{width:22px}small{display:block;color:#69717c}"
-      "button{font:inherit;border:0;border-radius:8px;padding:10px 14px}"
-      ".p{background:#0969da;color:white}.e{border-color:#b42318;color:#b42318}"
+      "button{font:inherit;border:1px solid #ccd2d9;background:#f6f8fa;color:#20242a;border-radius:8px;padding:10px 14px;margin:4px 6px 4px 0}"
+      "summary{padding:4px 0;cursor:pointer}details[open] summary{margin-bottom:4px}"
+      ".p{background:#0969da;color:white;border-color:#0969da}.e{border-color:#b42318;color:#b42318}"
       "dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}dd{margin:0;text-align:right}"
       ".f{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #ccd2d9;"
       "padding:12px;text-align:center}.f button{width:100%;max-width:528px}</style>"
@@ -163,7 +168,7 @@ inline void page(const String& notice = "", bool error = false) {
   if (notice.length())
     web.sendContent(String(error ? F("<div class=\"r e\">") : F("<div class=\"r\">")) +
                     notice + F("</div>"));
-  if (!strcmp(cfg.portalPassword, "intercom1234"))
+  if (!fromAP() && !strcmp(cfg.portalPassword, "intercom1234"))
     web.sendContent(F("<div class=\"r e\">The factory portal password is still in use. Change it under Network.</div>"));
 
   web.sendContent(F("<div class=\"r\"><dl>"
@@ -174,9 +179,9 @@ inline void page(const String& notice = "", bool error = false) {
     "<dt>Tone changes</dt><dd id=\"changes\">-</dd>"
     "<dt>Connected PCs</dt><dd id=\"pcs\">-</dd>"
     "<dt>Free memory</dt><dd id=\"memory\">-</dd></dl>"
-    "<button type=\"button\" onclick=\"command('test')\">Test ring</button>"
-    "<button type=\"button\" onclick=\"command('restart')\">Restart</button>"
-    "<button type=\"button\" onclick=\"confirm('Erase all settings?')&&command('reset')\">Reset</button>"
+    "<button type=\"button\" class=\"p\" onclick=\"runAction('test')\">Test ring</button>"
+    "<button type=\"button\" onclick=\"runAction('restart')\">Restart</button>"
+    "<button type=\"button\" onclick=\"confirm('Erase all settings?')&&runAction('reset')\">Reset</button>"
     "<div id=\"message\"></div></div>"
     "<form method=\"post\" action=\"/save\"><input type=\"hidden\" name=\"csrfToken\" value=\""));
   web.sendContent(csrfToken);
@@ -187,7 +192,7 @@ inline void page(const String& notice = "", bool error = false) {
   for (int i = 0; i < FIELD_COUNT; i++) {
     memcpy_P((void*)&field, &FIELDS[i], sizeof(field));
     if (field.type == SECTION) {
-      web.sendContent(openDetails ? F("</details>") : F(""));
+      if (openDetails) web.sendContent(F("</details>"));
       web.sendContent((!openDetails && !cfg.ssid[0]) ?
                       F("<details open><summary>") : F("<details><summary>"));
       web.sendContent(field.name);
@@ -200,7 +205,7 @@ inline void page(const String& notice = "", bool error = false) {
   web.sendContent(F("</details><div class=\"f\"><button class=\"p\">Save</button></div>"
     "</form></main><script>"
     "const $=i=>document.getElementById(i),token=document.querySelector('[name=csrfToken]').value;"
-    "async function command(c){const r=await fetch('/'+c,{method:'POST',body:new URLSearchParams({csrfToken:token})});$('message').textContent=await r.text()}"
+    "async function runAction(c){const m=$('message');m.textContent='Sending...';try{const r=await fetch('/'+c,{method:'POST',body:new URLSearchParams({csrfToken:token})});m.textContent=r.status+': '+await r.text()}catch(e){m.textContent='Error: '+e}}"
     "async function update(){try{const s=await(await fetch('/status')).json();"
     "$('wifi').textContent=s.wifi;$('last').textContent=s.last<0?'none':s.last+' s ago';"
     "$('level').textContent=s.level.toFixed(4);$('purity').textContent=s.purity.toFixed(2);"
@@ -209,6 +214,70 @@ inline void page(const String& notice = "", bool error = false) {
     "setTimeout(update,1000)}update();"
     "</script></html>"));
   web.sendContent("");
+}
+
+inline void setupPage() {
+  web.sendHeader("Cache-Control", "no-store");
+  String html = F("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "<title>Intercom Wi-Fi</title><style>"
+    "body{font:17px system-ui;margin:0;background:#eef1f4;color:#20242a}"
+    "main{max-width:480px;margin:auto;padding:16px}h1{font-size:1.5rem}"
+    ".c{background:#fff;border:1px solid #ccd2d9;border-radius:10px;padding:8px 16px;margin-bottom:12px}"
+    "#list button{display:flex;justify-content:space-between;width:100%;background:none;"
+    "border:0;border-bottom:1px solid #eef1f4;padding:14px 0;font:inherit;text-align:left}"
+    "#list button.s{font-weight:700;color:#0969da}"
+    "input{width:100%;box-sizing:border-box;font:inherit;padding:10px;margin:6px 0 12px}"
+    ".p{width:100%;font:inherit;border:0;border-radius:8px;padding:12px;background:#0969da;color:#fff}"
+    "small{color:#69717c}a{color:#0969da}</style><main><h1>Connect to Wi-Fi</h1>"
+    "<div class=\"c\"><div id=\"list\"><p><small>Searching for networks...</small></p></div>"
+    "<p><small>Only 2.4 GHz networks work. <a href=\"#\" id=\"rescan\">Search again</a></small></p></div>"
+    "<form class=\"c\" method=\"post\" action=\"/wifi\">"
+    "<input type=\"hidden\" name=\"csrfToken\" value=\"");
+  html += csrfToken;
+  html += F("\"><label>Network<input name=\"ssid\" id=\"ssid\" maxlength=\"32\" "
+    "autocapitalize=\"off\" autocorrect=\"off\" required></label>"
+    "<label>Password<input name=\"password\" type=\"password\" maxlength=\"64\" "
+    "autocomplete=\"off\"></label><button class=\"p\">Connect</button></form>"
+    "<p><small><a href=\"/settings\">Advanced settings</a></small></p></main><script>"
+    "const $=i=>document.getElementById(i);let live=true;"
+    "async function scan(){try{const r=await(await fetch('/networks')).json();"
+    "if(!r.ready){setTimeout(scan,1500);return}"
+    "r.networks.sort((a,b)=>b.signal-a.signal);const l=$('list');l.textContent='';"
+    "if(!r.networks.length)l.innerHTML='<p><small>No networks found.</small></p>';"
+    "r.networks.forEach(n=>{const b=document.createElement('button');b.type='button';"
+    "const a=document.createElement('span'),g=document.createElement('small');"
+    "a.textContent=n.name;g.textContent=n.signal+' dBm';b.append(a,g);"
+    "b.onclick=()=>{$('ssid').value=n.name;[...l.children].forEach(x=>x.className='');b.className='s';"
+    "document.querySelector('[name=password]').focus()};l.append(b)})}"
+    "catch(e){setTimeout(scan,3000)}}"
+    "$('rescan').onclick=e=>{e.preventDefault();$('list').innerHTML='<p><small>Searching...</small></p>';scan()};"
+    "scan();</script></html>");
+  web.send(200, "text/html", html);
+}
+
+inline void saveWifi() {
+  if (!authorized(true)) return;
+  String ssid = web.arg("ssid"), password = web.arg("password");
+  ssid.trim();
+  if (!ssid.length() || ssid.length() >= sizeof(cfg.ssid) ||
+      password.length() >= sizeof(cfg.wifiPassword)) {
+    web.send(400, "text/plain", "Invalid network name or password");
+    return;
+  }
+  strlcpy(cfg.ssid, ssid.c_str(), sizeof(cfg.ssid));
+  strlcpy(cfg.wifiPassword, password.c_str(), sizeof(cfg.wifiPassword));
+  if (!saveConfig()) {
+    web.send(500, "text/plain", "Flash write failed");
+    return;
+  }
+  restartAt = millis() + 2500;
+  web.send(200, "text/html",
+    F("<!doctype html><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+      "<body style=\"font:17px system-ui;padding:24px\"><h2>Saved</h2>"
+      "<p>The device is restarting and joining the network. This setup network will close; "
+      "reconnect your phone to your home Wi-Fi. The device will be at "
+      "<b>http://intercom.local</b></p>"));
 }
 
 inline void save() {
@@ -351,7 +420,7 @@ inline void startAP() {
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1),
                     IPAddress(192, 168, 4, 1),
                     IPAddress(255, 255, 255, 0));
-  WiFi.softAP(accessPointName, cfg.portalPassword);
+  WiFi.softAP(accessPointName);  // open: only reachable in setup mode
   dns.setErrorReplyCode(DNSReplyCode::NoError);
   dns.start(53, "*", WiFi.softAPIP());
   isAPActive = true;
@@ -377,8 +446,11 @@ inline void begin() {
       web.send(302);
       return;
     }
-    if (authorized()) page();
+    if (fromAP()) setupPage();
+    else if (authorized()) page();
   });
+  web.on("/settings", HTTP_GET, [] { if (authorized()) page(); });
+  web.on("/wifi", HTTP_POST, saveWifi);
   web.on("/save", HTTP_POST, save);
   web.on("/save", HTTP_GET, [] {
     web.sendHeader("Location", "/");

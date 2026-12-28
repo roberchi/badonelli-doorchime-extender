@@ -92,7 +92,7 @@ static const Field FIELDS[] PROGMEM = {
   TEXT_FIELD(ADDRESS, gateway, "Gateway", "Required with a fixed IP", 0, true),
   TEXT_FIELD(ADDRESS, subnetMask, "Subnet mask", "", 0, true),
   TEXT_FIELD(ADDRESS, dns, "DNS", "Empty = use the gateway", 0, true),
-  TEXT_FIELD(SECRET, portalPassword, "Portal password", "At least 8 characters; also used by the setup network", 8, true),
+  TEXT_FIELD(SECRET, portalPassword, "Portal password", "At least 8 characters; protects this page on the home network", 8, true),
 
   {SECTION, "", "iPhone notification", "", nullptr, 0, 0, 0, false},
   NUMBER_FIELD(YES_NO, pushoverEnabled, "Enable Pushover", "", 0, 0, false),

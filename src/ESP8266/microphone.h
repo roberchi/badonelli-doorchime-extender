@@ -80,7 +80,7 @@ inline int dominantFrequency() {
   float power[MAX_BIN + 1];
   int peak = MIN_BIN;
   for (int k = MIN_BIN; k <= MAX_BIN; k++) {
-    float c = 2 * cosf(2 * PI * k / N), sum1 = 0, sum2 = 0;
+    float c = 2 * cosf(2 * 3.14159265f * k / N), sum1 = 0, sum2 = 0;
     for (int i = 0; i < N; i++) {
       float sum0 = strongest[i] + c * sum1 - sum2;
       sum2 = sum1;

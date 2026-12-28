@@ -12,7 +12,7 @@ class IntercomDetector {
   int changes = 0;
 
   IntercomDetector() {
-    for (int i = 0; i < N; i++) window[i] = 0.5f - 0.5f * cosf(2 * PI * i / N);
+    for (int i = 0; i < N; i++) window[i] = 0.5f - 0.5f * cosf(2 * kPi * i / N);
   }
 
   void configure(int a1, int a2, int b1, int b2, int minMs, int maxMs,
@@ -20,7 +20,7 @@ class IntercomDetector {
     const int f[4] = {a1, a2, b1, b2};
     for (int k = 0; k < 4; k++) {
       enabled[k] = f[k] > 0;
-      coefficient[k] = 2 * cosf(2 * PI * f[k] / FS);
+      coefficient[k] = 2 * cosf(2 * kPi * f[k] / FS);
     }
     minimumBlocks = (minMs + 10) / 20; if (minimumBlocks < 1) minimumBlocks = 1;
     maximumBlocks = (maxMs + 10) / 20; if (maximumBlocks < minimumBlocks) maximumBlocks = minimumBlocks;
@@ -54,7 +54,7 @@ class IntercomDetector {
   void reset() { tone = 0; duration = 0; gaps = 0; changes = 0; }
 
  private:
-  static constexpr float PI = 3.14159265f;
+  static constexpr float kPi = 3.14159265f;
   float coefficient[4] = {}, window[N], previousInput = 0, previousOutput = 0, minimumPurity = 0.45f, minimumLevel = 0.0005f;
   bool enabled[4] = {};
   int minimumBlocks = 3, maximumBlocks = 8, required = 5, duration = 0, gaps = 0;
