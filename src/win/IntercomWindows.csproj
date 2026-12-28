@@ -8,8 +8,10 @@
     <AssemblyName>Intercom</AssemblyName>
     <RootNamespace>Intercom</RootNamespace>
     <Version>0.1.0</Version>
+    <ApplicationIcon>Intercom.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\..\data\intercom_ringtone.wav" LogicalName="Intercom.Ringtone.wav" />
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
   </ItemGroup>
 </Project>

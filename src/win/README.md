@@ -22,6 +22,9 @@ Right-click the tray icon near the system clock:
 - Green means connected.
 - Gray means not connected.
 - `Test notification` verifies Windows notifications without contacting the ESP8266.
+- `Play intercom ringtone` replaces the standard notification sound with the embedded
+  intercom recording. This setting is off by default and also applies to test notifications.
+  The recording plays independently of Windows notification silence or Do Not Disturb.
 
 ## Troubleshooting
 

@@ -7,6 +7,7 @@ public sealed class Settings
 {
     public string Host { get; set; } = "intercom.local";
     public int Port { get; set; } = 7777;
+    public bool PlayIntercomSound { get; set; }
 
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

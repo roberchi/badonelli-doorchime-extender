@@ -262,6 +262,7 @@ A PC that connects within 60 seconds of a ring receives that ring. The ID preven
 - It connects to `intercom.local` by default; the address can be changed from its menu.
 - After 15 seconds without a line it treats the link as dead, and retries every 3 seconds.
 - Its menu can test the notification and start the program with Windows.
+- Its menu can enable the embedded intercom ringtone instead of the standard notification sound. The option is off by default; the ringtone plays independently of Windows notification silence or Do Not Disturb.
 - Settings are stored in `%AppData%\Intercom\settings.json`.
 
 ### Pushover
