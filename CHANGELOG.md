@@ -5,6 +5,7 @@ Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
 ## Unreleased
 
 ### Added
+- Each GitHub release now carries both the firmware `.bin` and the Windows zip.
 - `password.txt` is ignored by git, for local notes about the portal password.
 - GitHub Actions pipeline (`.github/workflows/release.yml`): builds the firmware and the Windows program on every push and pull request, and on `main` publishes a GitHub release for each component whose version has no release yet.
 

@@ -106,18 +106,19 @@ jobs:
 
       - name: Publish releases for new versions
         run: |
-          publish() {  # component, version, file
+          # Every release carries both files, so the "Latest" release always has the .bin and the Windows zip.
+          publish() {  # component, version
             tag="$1-v$2"
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "$tag already released, skipping"; return
             fi
             awk -v h="## [$1 $2]" 'index($0,h)==1{p=1;next} /^## /{p=0} p' CHANGELOG.md > notes.md
             [ -s notes.md ] || echo "See CHANGELOG.md" > notes.md
-            gh release create "$tag" "$3" --target "$GITHUB_SHA" --title "$1 $2" --notes-file notes.md
+            gh release create "$tag" "$fw" "$win" --target "$GITHUB_SHA" --title "$1 $2" --notes-file notes.md
           }
           fw=$(ls dist/firmware/*.bin)
           fwv=$(basename "$fw" .bin); fwv=${fwv##*-}
           win=$(ls dist/windows/*.zip)
           winv=$(basename "$win" .zip); winv=${winv##*-}
-          publish firmware "$fwv" "$fw"
-          publish windows "$winv" "$win"
+          publish firmware "$fwv"
+          publish windows "$winv"
