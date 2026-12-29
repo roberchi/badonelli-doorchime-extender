@@ -28,3 +28,7 @@ Thumbs.db
 
 # Local secrets
 password.txt
+
+# Python
+__pycache__/
+*.pyc
