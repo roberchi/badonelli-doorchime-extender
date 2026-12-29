@@ -7,11 +7,16 @@ using Microsoft.Toolkit.Uwp.Notifications;
 
 namespace Intercom;
 
+/// <summary>
+/// Entry point of the tray program: only one copy may run per Windows user.
+/// </summary>
 internal static class Program
 {
+    // Windows Forms needs a single-threaded apartment (STA) for the tray icon and dialogs.
     [STAThread]
     private static void Main()
     {
+        // A named mutex detects a second copy: it exits silently, the first one keeps running.
         using var singleInstance = new Mutex(true, @"Local\IntercomWindows", out bool isFirst);
         if (!isFirst) return;
 
@@ -21,11 +26,17 @@ internal static class Program
     }
 }
 
+/// <summary>
+/// The whole program: a tray icon with a menu, a connection to the intercom device and the
+/// Windows notification (toast) shown when it rings. Green icon = connected, grey = not.
+/// </summary>
 internal sealed class TrayIcon : ApplicationContext
 {
+    // Used to bring network events (raised on another thread) back to the UI thread.
     private readonly SynchronizationContext _ui =
         new WindowsFormsSynchronizationContext();
     private readonly Settings _settings = Settings.Load();
+    // The intercom recording is embedded in the program (see the project file).
     private readonly Stream _ringtone = typeof(TrayIcon).Assembly
         .GetManifestResourceStream("Intercom.Ringtone.wav")
         ?? throw new InvalidOperationException("The intercom ringtone resource is missing.");
@@ -37,10 +48,12 @@ internal sealed class TrayIcon : ApplicationContext
         new("Not connected") { Enabled = false };
     private readonly ToolStripMenuItem _lastRing =
         new("No ring received") { Enabled = false };
+    // Cancelled to stop the current connection, for example when the address changes.
     private CancellationTokenSource _stop = new();
 
     public TrayIcon()
     {
+        // Build the menu: status lines, test, address, options, exit.
         _ringtonePlayer = new SoundPlayer(_ringtone);
         var startWithWindows = new ToolStripMenuItem("Start with Windows")
         {
@@ -67,7 +80,7 @@ internal sealed class TrayIcon : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Test notification", null,
             (_, _) => ShowToast(DateTime.Now));
-        menu.Items.Add("ESP32 address...", null,
+        menu.Items.Add("Device address...", null,
             (_, _) => ChangeAddress());
         menu.Items.Add(playIntercomSound);
         menu.Items.Add(startWithWindows);
@@ -83,6 +96,8 @@ internal sealed class TrayIcon : ApplicationContext
         Connect();
     }
 
+    // (Re)starts the connection to the device in the background. Any previous connection is
+    // stopped first, and its late events are ignored through the cancellation token.
     private void Connect()
     {
         _stop.Cancel();
@@ -110,6 +125,7 @@ internal sealed class TrayIcon : ApplicationContext
         _ = Task.Run(() => client.RunAsync(stop));
     }
 
+    // Updates the icon colour, its tooltip and the status line of the menu.
     private void UpdateStatus(bool connected)
     {
         _status.Text = connected ?
@@ -121,6 +137,9 @@ internal sealed class TrayIcon : ApplicationContext
             "Intercom: not connected";
     }
 
+    // Shows the Windows notification. It stays on screen until dismissed (Reminder scenario).
+    // With the "Play intercom ringtone" option the notification itself is silent and the embedded
+    // recording is played instead, so it is heard even when Windows notifications are muted.
     private void ShowToast(DateTime time)
     {
         var toast = new ToastContentBuilder()
@@ -154,6 +173,8 @@ internal sealed class TrayIcon : ApplicationContext
         }
     }
 
+    // Returns the bell picture used in the notification. Toasts need a file, so it is drawn once
+    // and saved in the user's local application data folder.
     private static Uri GetNotificationLogoUri()
     {
         var directory = Path.Combine(
@@ -199,11 +220,13 @@ internal sealed class TrayIcon : ApplicationContext
         return new Uri(iconPath);
     }
 
+    // Small dialog to change the address of the device (name or IP). The new address is saved
+    // and the connection is restarted. The TCP port can only be changed in settings.json.
     private void ChangeAddress()
     {
         using var form = new Form
         {
-            Text = "ESP32 address",
+            Text = "Device address",
             ClientSize = new Size(320, 90),
             StartPosition = FormStartPosition.CenterScreen,
             FormBorderStyle = FormBorderStyle.FixedDialog,
@@ -234,6 +257,7 @@ internal sealed class TrayIcon : ApplicationContext
         Connect();
     }
 
+    // Closes the connection, removes the tray icon and ends the program.
     private void Exit()
     {
         _stop.Cancel();
@@ -243,6 +267,7 @@ internal sealed class TrayIcon : ApplicationContext
         ExitThread();
     }
 
+    // Draws the round tray icon in the given colour.
     private static Icon CreateDot(Color color)
     {
         using var bitmap = new Bitmap(32, 32);

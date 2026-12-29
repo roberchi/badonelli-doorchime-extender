@@ -5,9 +5,21 @@ Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
 ## Unreleased
 
 ### Added
+- Root `README.md` describing the project.
 - Each GitHub release now carries both the firmware `.bin` and the Windows zip.
 - `password.txt` is ignored by git, for local notes about the portal password.
 - GitHub Actions pipeline (`.github/workflows/release.yml`): builds the firmware and the Windows program on every push and pull request, and on `main` publishes a GitHub release for each component whose version has no release yet.
+
+## [firmware 0.2.1] - 2026-12-29
+
+### Changed
+- Comments in English on all source files. No change in behaviour: the compiled code is the same size as 0.2.0.
+
+## [windows 0.2.1] - 2026-12-29
+
+### Changed
+- Comments in English on all source files.
+- The menu item and dialog "ESP32 address" are now called "Device address" (the device is an ESP8266).
 
 ## [firmware 0.2.0] - 2026-12-28
 

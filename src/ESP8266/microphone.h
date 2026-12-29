@@ -7,24 +7,28 @@
 #include "detector.h"
 
 inline IntercomDetector detector;
+// Maximums since the portal last read them, so short peaks between two readings are not missed.
 inline float maximumLevel = 0, maximumPurity = 0;
 inline int maximumChanges = 0;
-inline float channelLevels[2] = {0, 0};
+inline float channelLevels[2] = {0, 0};   // Latest RMS level of the two I2S channels
 
 namespace microphone {
 constexpr int N = IntercomDetector::N;
-inline int16_t raw[2][N];
-inline std::unique_ptr<int16_t[]> strongest;
+inline int16_t raw[2][N];                       // One block per I2S channel (left, right)
+inline std::unique_ptr<int16_t[]> strongest;    // Loudest block seen, kept only while the portal analyses it
 inline float strongestLevel = 0;
-inline int position = 0;
-inline bool secondChannel = false;
+inline int position = 0;                        // Samples collected so far in the current block
+inline bool secondChannel = false;              // The next sample read belongs to the right channel
 
+// Passes the saved settings to the detector. Called at start-up and after saving settings.
 inline void apply() {
   detector.configure(cfg.toneA1, cfg.toneA2, cfg.toneB1, cfg.toneB2,
                      cfg.minimumToneMs, cfg.maximumToneMs, cfg.requiredChanges,
                      cfg.minimumPurity, cfg.minimumLevel);
 }
 
+// Starts the I2S receiver: 16 kHz, 24-bit samples (the 16 most significant bits are used).
+// Returns false if the hardware could not be started.
 inline bool start() {
   apply();
   i2s_set_bits(24);
@@ -33,6 +37,7 @@ inline bool start() {
   return true;
 }
 
+// RMS level of a block after removing its average (DC offset), normalised to 0..1.
 inline float energy(const int16_t* samples) {
   int32_t mean = 0;
   for (int i = 0; i < N; i++) mean += samples[i];
@@ -45,6 +50,7 @@ inline float energy(const int16_t* samples) {
   return sqrtf((float)sum / N) / 32768.0f;
 }
 
+// Reads the I2S samples that are available, one block at a time.
 // Call continuously and without blocking. Returns true when a ringtone is detected.
 inline bool read() {
   int16_t lowChannel, highChannel;
@@ -55,6 +61,8 @@ inline bool read() {
     if (position < N) continue;
     position = 0;
 
+    // A full block of both channels is ready. The channel is chosen from the settings, or
+    // automatically as the louder one (the INMP441 puts its data on one channel only).
     channelLevels[0] = energy(raw[0]);
     channelLevels[1] = energy(raw[1]);
     int channel = cfg.microphoneChannel ? cfg.microphoneChannel - 1 :
@@ -80,6 +88,7 @@ inline int dominantFrequency() {
   float power[MAX_BIN + 1];
   int peak = MIN_BIN;
   for (int k = MIN_BIN; k <= MAX_BIN; k++) {
+    // Goertzel filter for bin k (each bin is FS/N = 50 Hz wide)
     float c = 2 * cosf(2 * 3.14159265f * k / N), sum1 = 0, sum2 = 0;
     for (int i = 0; i < N; i++) {
       float sum0 = strongest[i] + c * sum1 - sum2;
@@ -99,6 +108,8 @@ inline int dominantFrequency() {
   return lroundf((peak + delta) * IntercomDetector::FS / N);
 }
 
+// Frequency analysis helper (currently not called by the portal). With true it keeps the loudest
+// block and returns its dominant frequency (0 = nothing loud enough yet); false frees the memory.
 inline int analysis(bool enabled) {
   if (!enabled) { strongest.reset(); return 0; }
   if (!strongest) {
@@ -109,6 +120,7 @@ inline int analysis(bool enabled) {
   return dominantFrequency();
 }
 
+// Clears the maximums after the portal has read them.
 inline void resetMaximums() {
   maximumLevel = maximumPurity = strongestLevel = 0;
   maximumChanges = 0;

@@ -1,4 +1,7 @@
-// Root certificates used to verify that the server is Pushover
+// Root certificates used to verify that the server is Pushover (api.pushover.net).
+// They are public CA certificates, not secrets. If Pushover moves to another certificate
+// authority, sending fails until the right root is added here (or the check is disabled in the
+// portal). Each one is stored in flash (PROGMEM) to save RAM.
 #pragma once
 #include <pgmspace.h>
 

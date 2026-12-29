@@ -12,13 +12,23 @@
 void ring(const char* source);
 void restart();
 
+// Web portal (settings, status, Wi-Fi setup, firmware update) and the setup network.
+//
+// Two ways to reach it:
+//  - Setup network "Intercom-XXXX": open, no password. It exists only after a double RESET or
+//    while no Wi-Fi is saved, and shows a simple Wi-Fi setup page. A DNS server answers every
+//    name with 192.168.4.1 so that phones open the page by themselves (captive portal).
+//  - Home network (http://intercom.local): needs user "admin" and the portal password.
+// Commands that change something (save, test, restart, reset) also need `csrfToken`, a random
+// value embedded in the page, so that another website cannot trigger them.
 namespace portal {
 inline ESP8266WebServer web(80);
 inline DNSServer dns;
-inline bool isAPActive = false;
-inline uint32_t restartAt = 0;
-inline char csrfToken[9];
+inline bool isAPActive = false;   // The setup network is on
+inline uint32_t restartAt = 0;    // When not 0, restart the device at this time (millis)
+inline char csrfToken[9];         // Random per boot
 
+// Escapes a text so it can be placed inside HTML (also inside an attribute value).
 inline String escapeHTML(const char* source) {
   String result;
   for (; *source; source++) {
@@ -33,6 +43,7 @@ inline String escapeHTML(const char* source) {
   return result;
 }
 
+// Returns a text as a quoted JSON string.
 inline String jsonString(const String& source) {
   String result = "\"";
   for (char c : source) {
@@ -43,10 +54,13 @@ inline String jsonString(const String& source) {
   return result + "\"";
 }
 
+// True when the request comes from a phone connected to the setup network.
 inline bool fromAP() {
   return isAPActive && web.client().localIP() == WiFi.softAPIP();
 }
 
+// Checks the login (not needed on the setup network) and, for commands, the page token.
+// When it returns false the response has already been sent.
 inline bool authorized(bool command = false) {
 #ifdef DEBUG_AUDIO
   Serial.printf("HTTP %s %s from %s\n", web.method() == HTTP_POST ? "POST" : "GET",
@@ -64,6 +78,8 @@ inline bool authorized(bool command = false) {
   return true;
 }
 
+// Sends the HTML of one settings field. Saved secrets are never written into the page:
+// the browser only sees whether a value is set.
 inline void fieldHTML(const Field& field) {
   String html;
   html.reserve(512);
@@ -144,6 +160,9 @@ inline void fieldHTML(const Field& field) {
   web.sendContent(html);
 }
 
+// The main page: live status, buttons and the settings form. It is sent in chunks because it is
+// too large to build in RAM. Never send an empty chunk before the end: it would close the page.
+// `notice` is an optional message shown at the top (error = red).
 inline void page(const String& notice = "", bool error = false) {
   web.sendHeader("Cache-Control", "no-store");
   web.sendHeader("X-Frame-Options", "DENY");
@@ -191,10 +210,11 @@ inline void page(const String& notice = "", bool error = false) {
   web.sendContent(csrfToken);
   web.sendContent(F("\">"));
 
+  // One collapsible block per SECTION; the first is open when no Wi-Fi is saved yet.
   bool openDetails = false;
   Field field;
   for (int i = 0; i < FIELD_COUNT; i++) {
-    memcpy_P((void*)&field, &FIELDS[i], sizeof(field));
+    memcpy_P((void*)&field, &FIELDS[i], sizeof(field));   // Field table is in flash
     if (field.type == SECTION) {
       if (openDetails) web.sendContent(F("</details>"));
       web.sendContent((!openDetails && !cfg.ssid[0]) ?
@@ -220,6 +240,7 @@ inline void page(const String& notice = "", bool error = false) {
   web.sendContent("");
 }
 
+// Page shown on the setup network: pick a Wi-Fi network from the scan, enter the password.
 inline void setupPage() {
   web.sendHeader("Cache-Control", "no-store");
   String html = F("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
@@ -260,6 +281,7 @@ inline void setupPage() {
   web.send(200, "text/html", html);
 }
 
+// Saves the home Wi-Fi chosen on the setup page and restarts to join it.
 inline void saveWifi() {
   if (!authorized(true)) return;
   String ssid = web.arg("ssid"), password = web.arg("password");
@@ -345,8 +367,11 @@ inline void updateDone() {
   if (updateOk) restartAt = millis() + 1500;
 }
 
+// Saves the settings form. Every field is validated; if one is not valid nothing is saved and
+// the page shows which ones. Settings that need a restart schedule it.
 inline void save() {
   if (!authorized(true)) return;
+  // Copy of the old settings, restored if validation fails.
   auto previous = std::unique_ptr<Config>(new Config(cfg));
   bool restartRequired = false;
   String error;
@@ -433,6 +458,7 @@ inline void save() {
        F("Saved and active."));
 }
 
+// Live status as JSON, polled by the page every second. Reading it resets the maximums.
 inline void status() {
   if (!authorized()) return;
   String json = F("{\"wifi\":");
@@ -452,6 +478,7 @@ inline void status() {
   web.send(200, "application/json", json);
 }
 
+// Nearby Wi-Fi networks as JSON. The scan runs in the background: {"ready":false} until done.
 inline void networks() {
   if (!authorized()) return;
   int count = WiFi.scanComplete();
@@ -476,6 +503,7 @@ inline void networks() {
   web.send(200, "application/json", json + "]}");
 }
 
+// Turns on the open setup network "Intercom-XXXX" (XXXX from the chip id) and its DNS.
 inline void startAP() {
   if (isAPActive) return;
   char accessPointName[24];
@@ -493,6 +521,7 @@ inline void startAP() {
                 accessPointName);
 }
 
+// Turns the setup network off and keeps only the home Wi-Fi connection.
 inline void stopAP() {
   if (!isAPActive) return;
   dns.stop();
@@ -502,6 +531,8 @@ inline void stopAP() {
   Serial.println("Setup network stopped");
 }
 
+// Registers the web routes and starts the server. Unknown paths are redirected to the portal
+// on the setup network (captive portal behaviour) and answered with 404 elsewhere.
 inline void begin() {
   snprintf(csrfToken, sizeof(csrfToken), "%08lx",
            (unsigned long)RANDOM_REG32);
@@ -555,6 +586,7 @@ inline void begin() {
   web.begin();
 }
 
+// Call from loop(): serves web and DNS requests and performs a scheduled restart.
 inline void cycle() {
   if (isAPActive) dns.processNextRequest();
   web.handleClient();
