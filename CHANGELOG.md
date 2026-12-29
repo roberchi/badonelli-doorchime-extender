@@ -5,6 +5,7 @@ Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
 ## Unreleased
 
 ### Added
+- MIT `LICENSE`, and the author contact in the README.
 - Root `README.md` describing the project.
 - Each GitHub release now carries both the firmware `.bin` and the Windows zip.
 - `password.txt` is ignored by git, for local notes about the portal password.

@@ -102,3 +102,9 @@ More in the Security section of [`docs/specs.md`](docs/specs.md).
 ## Status and limits
 
 Tested on a real D1 mini with a recording of the intercom: ringtone detection, the web portal, notifications to a Windows PC, and over-the-air update. Not yet verified: Pushover delivery, false alarms with TV or conversation, and the relay with the real chime remote. Only ringtones made of two alternating tones are recognised.
+
+## License and author
+
+Released under the [MIT License](LICENSE).
+
+Author: Roberto Chinelli, <roberto.chinelli@gmail.com>.
