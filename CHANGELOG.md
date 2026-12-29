@@ -10,6 +10,17 @@ Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
 - `password.txt` is ignored by git, for local notes about the portal password.
 - GitHub Actions pipeline (`.github/workflows/release.yml`): builds the firmware and the Windows program on every push and pull request, and on `main` publishes a GitHub release for each component whose version has no release yet.
 
+## [firmware 0.3.0] - 2026-12-29
+
+### Added
+- Login page for the portal instead of the browser's own password prompt (which did not work on some browsers). The password is exchanged for a token that the page sends with every request. Tokens expire after 30 minutes without use; five wrong passwords block the login for 30 seconds.
+- JSON API under `/api/` (login, logout, form, save, status, networks, test, restart, reset, update).
+
+### Changed
+- Saving the settings no longer reloads the page: it is a REST call and the result appears as a message, so refreshing the browser cannot send the settings again.
+- The portal page is now a single static page that builds the settings form from the API. The old paths `/save`, `/status`, `/test`, `/restart`, `/reset`, `/networks` and `/update` are gone, as is the user name `admin`.
+- Firmware update moved into the portal page (section Firmware update), with a progress bar.
+
 ## [firmware 0.2.1] - 2026-12-29
 
 ### Changed

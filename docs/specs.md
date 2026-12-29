@@ -277,18 +277,25 @@ The device makes one HTTP GET to the configured address, with a 3-second timeout
 
 ### Web portal
 
-| Path | Method | Purpose |
-| --- | --- | --- |
-| `/` | GET | On the setup network: Wi-Fi setup page. On the home network: settings and live status |
-| `/settings` | GET | Settings and live status (also from the setup network) |
-| `/wifi` | POST | Save the home Wi-Fi from the setup page and restart |
-| `/update` | GET, POST | Firmware update: upload a `.bin` file. Needs the login and the page token, also on the setup network |
-| `/save` | POST | Save settings |
-| `/status` | GET | Live status as JSON |
-| `/networks` | GET | Nearby Wi-Fi networks as JSON |
-| `/test` | POST | Test ring through every channel |
-| `/restart` | POST | Restart |
-| `/reset` | POST | Erase settings and restart |
+The portal is a single page. On the home network it shows a login form and, after the login, reads and writes everything through a JSON API. The API works with a token: `POST /api/login` with the portal password returns a random token, kept in the device RAM, which the page sends in the header `Authorization: Bearer <token>` on every call. A token expires after 30 minutes without use, at logout and at restart (up to four browsers can be logged in). Five wrong passwords in a row block the login for 30 seconds. Calls that change something also need the header `X-Intercom: 1`. On the setup network no login is needed, except to update the firmware.
+
+Saving uses the API and the page does not reload, so refreshing the browser never sends the settings a second time.
+
+| Path | Method | Login | Purpose |
+| --- | --- | --- | --- |
+| `/` | GET | No | On the setup network: Wi-Fi setup page. On the home network: the portal page |
+| `/settings` | GET | No | The portal page (also from the setup network) |
+| `/wifi` | POST | Setup network | Save the home Wi-Fi from the setup page and restart |
+| `/api/login` | POST | No | Field `password`; returns `{"token": ...}` |
+| `/api/logout` | POST | Yes | Forget the token |
+| `/api/form` | GET | Yes | All settings with their values (secrets: only whether set), as JSON |
+| `/api/save` | POST | Yes | Save settings (form-encoded fields); returns `{"ok":…, "message"/"error":…}` |
+| `/api/status` | GET | Yes | Live status as JSON |
+| `/api/networks` | GET | Yes | Nearby Wi-Fi networks as JSON |
+| `/api/test` | POST | Yes | Test ring through every channel |
+| `/api/restart` | POST | Yes | Restart |
+| `/api/reset` | POST | Yes | Erase settings and restart |
+| `/api/update` | POST | Always | Firmware update: multipart upload of a `.bin` file |
 
 The setup network is named `Intercom-` plus four characters, and its portal is at `http://192.168.4.1`. On the home network the portal is at `http://intercom.local`.
 
@@ -297,11 +304,11 @@ The setup network is named `Intercom-` plus four characters, and its portal is a
 The device is meant for a trusted home network. Do not open any router port towards it.
 
 - **Audio:** it is analysed in memory and never stored or sent.
-- **Portal access:** from the home network it asks for user `admin` and the portal password. The setup network is open (no password) and the portal needs no login there, so it is reachable only while the setup network is on: after a double RESET, or until a Wi-Fi network is saved.
+- **Portal access:** from the home network the portal shows a login form; the password is exchanged for a token (see Web portal). The setup network is open (no password) and the portal needs no login there, so it is reachable only while the setup network is on: after a double RESET, or until a Wi-Fi network is saved.
 - **Factory password:** it is the same on every device running this firmware. The portal shows a warning until it is changed.
 - **Saved secrets:** the portal never sends saved passwords or Pushover keys back to the browser. They are stored unencrypted in flash, so anyone holding the device could read them.
-- **Commands:** saving, testing, restarting and resetting need a token from the current page, which stops other websites from triggering them.
-- **Firmware update:** the update page needs the portal login and a token from the current page. PlatformIO network upload (port 8266) is protected by the same password. Anyone who knows the password can install any firmware, so change the factory password.
+- **Commands:** saving, testing, restarting and resetting need the login token and a custom header, so other websites cannot trigger them from a browser. The password and the token travel over plain HTTP: anyone who can capture traffic on the home network can read them. The token and the lockout after five wrong passwords only keep out casual users.
+- **Firmware update:** the update needs a valid login token, also from the setup network. PlatformIO network upload (port 8266) is protected by the same password. Anyone who knows the password can install any firmware, so change the factory password.
 - **Pushover:** the connection is encrypted and the server’s certificate is checked. If Pushover changes certificate authority, sending fails until the firmware is updated or the check is turned off.
 
 Two channels are not encrypted: the portal uses HTTP, and any device on the home network can connect to port 7777 and see when the intercom rings.
@@ -315,7 +322,7 @@ Build and test one stage at a time, so a fault is easy to locate.
 Use either method:
 
 - **Arduino IDE:** install the `esp8266` boards package 3.1.2, select “LOLIN(WEMOS) D1 R2 & mini”, open `src/intercom_d1mini.ino` and upload.
-- **Prebuilt file:** download `intercom_d1mini-x.y.z.bin` from the latest `firmware-v…` release on GitHub, then run the command below, replacing `COM3` with the actual port. Once the device is running, later versions can be installed without a cable from the portal page `/update`.
+- **Prebuilt file:** download `intercom_d1mini-x.y.z.bin` from the latest `firmware-v…` release on GitHub, then run the command below, replacing `COM3` with the actual port. Once the device is running, later versions can be installed without a cable from the portal, section Firmware update.
 
 ```
 pip install esptool
@@ -326,7 +333,7 @@ esptool --port COM3 write_flash 0x0 intercom_d1mini-x.y.z.bin
 
 1. Connect only the microphone to the D1 mini and power it by USB.
 2. Join the open `Intercom-` network from a phone. The setup page opens by itself and lists nearby networks.
-3. Tap the home network, enter its password and press Connect. The device restarts. Later, open `http://intercom.local` (user `admin`, factory password `intercom1234`) and set a new portal password under Network.
+3. Tap the home network, enter its password and press Connect. The device restarts. Later, open `http://intercom.local`, log in with the factory password `intercom1234` and set a new portal password under Network.
 4. Open `http://intercom.local` and check that the microphone level rises when you speak.
 5. Add the transistor, diode and relay. Press “Test ring” and listen for the click.
 6. Set the step-up to 12 V with a multimeter, before connecting the remote.

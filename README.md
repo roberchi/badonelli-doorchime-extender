@@ -65,7 +65,7 @@ Or build and upload it yourself with [PlatformIO](https://platformio.org): `pio 
 
 1. Power the D1 mini. Join the open Wi-Fi network `Intercom-XXXX` from a phone; a setup page opens by itself (otherwise go to `http://192.168.4.1`).
 2. Pick your 2.4 GHz home network, enter its password and press Connect.
-3. Rejoin your home network and open `http://intercom.local` (user `admin`, password `intercom1234`). **Change the portal password** under Network.
+3. Rejoin your home network and open `http://intercom.local` and log in with the password `intercom1234`. **Change the portal password** under Network.
 4. Check that the microphone level rises when you speak, then press **Test ring**.
 
 To reopen the setup network later, press RESET twice, 1 to 2 seconds apart.
@@ -77,7 +77,7 @@ To reopen the setup network later, press RESET twice, 1 to 2 seconds apart.
 
 ### 4. Updating
 
-Download the new `.bin` from the release and install it from `http://intercom.local/update`. Settings are kept.
+Download the new `.bin` from the release and install it from the portal (`http://intercom.local`, section Firmware update). Settings are kept.
 
 ## Development
 
@@ -92,6 +92,7 @@ The device is meant for a trusted home network. Do not forward any router port t
 
 - Audio is analysed in memory and never stored or sent.
 - The portal and the TCP alert port (7777) are not encrypted. Any device on the home network can connect to port 7777 and see when the intercom rings.
+- The portal login is a password exchanged for a token, over plain HTTP: it keeps out casual users, not someone who can capture traffic on your network.
 - The setup network is open, but only exists after a double RESET or while no Wi-Fi is saved.
 - The factory portal password is public (it is in this repository): change it at first setup. Anyone who knows it can change settings and install firmware.
 - Saved passwords and Pushover keys are stored unencrypted in the device flash.

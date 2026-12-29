@@ -28,8 +28,7 @@ Use short microphone wires (about 10 cm). A 100 kOhm resistor from D6 to ground 
 2. Open `http://192.168.4.1` if the captive portal does not open automatically.
 3. Tap the home Wi-Fi in the list, enter its password and press Connect. The device restarts.
    Advanced settings are at `http://192.168.4.1/settings`.
-4. After the restart, open `http://intercom.local`.
-   - Username: `admin`
+4. After the restart, open `http://intercom.local` and log in.
    - Password: `intercom1234` until you change it under Network > Portal password
 5. Enter the Pushover keys and select `Test ring`.
 
@@ -39,7 +38,7 @@ Use short microphone wires (about 10 cm). A 100 kOhm resistor from D6 to ground 
 
 ## Update over Wi-Fi (OTA)
 
-- From a browser: open `http://intercom.local/update`, log in (`admin` and the portal password), choose the `.bin` file and press Upload. The `.bin` is attached to each `firmware-v…` release on GitHub, or built by `pio run`. Settings are kept.
+- From a browser: open `http://intercom.local`, log in, open Firmware update, choose the `.bin` file and press Upload. The `.bin` is attached to each `firmware-v…` release on GitHub, or built by `pio run`. Settings are kept.
 - From PlatformIO: `pio run -e d1_mini_ota -t upload --upload-port <device IP> --upload-flags=--auth=<portal password>`.
 
 The first installation, or a recovery after a bad update, still needs the USB cable.
