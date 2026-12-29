@@ -1,3 +1,3 @@
 // Firmware version x.y.z; see CLAUDE.md for the increment rules.
 #pragma once
-#define FIRMWARE_VERSION "0.3.0"
+#define FIRMWARE_VERSION "0.4.0"

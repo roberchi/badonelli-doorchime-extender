@@ -465,6 +465,9 @@ inline void status() {
   json += F(",\"changes\":"); json += maximumChanges;
   json += F(",\"pcs\":"); json += pc::connectedCount();
   json += F(",\"memory\":"); json += ESP.getFreeHeap();
+  // Result of the last call to each external service ("never sent" until the first ring).
+  json += F(",\"pushover\":"); json += jsonString(pushoverResult);
+  json += F(",\"webhook\":"); json += jsonString(webhookResult);
   json += '}';
   microphone::resetMaximums();
   web.sendHeader("Cache-Control", "no-store");

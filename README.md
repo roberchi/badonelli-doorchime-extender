@@ -75,9 +75,33 @@ To reopen the setup network later, press RESET twice, 1 to 2 seconds apart.
 - **iPhone:** create an account and an application at pushover.net, and enter the *application token* and *user key* in the portal.
 - **Windows:** download `Intercom-windows-x.y.z.zip` from the release, unzip it, start `Intercom.exe` and choose "Start with Windows". The program connects to `intercom.local` on TCP port 7777.
 
+#### About the Windows download: it is not code-signed
+
+`Intercom.exe` is not signed with a code-signing certificate (they are paid and tied to an identity), so Windows treats it as an unknown program:
+
+- **SmartScreen** may show "Windows protected your PC" the first time. Choose **More info**, then **Run anyway**. You can avoid the warning by right-clicking the downloaded `.zip` → Properties → tick **Unblock** → OK, *before* extracting it.
+- Some antivirus programs flag unsigned, self-contained single-file programs. If yours does, build the program yourself instead (see Development): the source is in `src/win` and is a few hundred lines.
+- Every release is built by the public workflow in `.github/workflows/release.yml` from the code in this repository, so the file can be traced to its source. Do not run copies of the program from other places.
+
 ### 4. Updating
 
 Download the new `.bin` from the release and install it from the portal (`http://intercom.local`, section Firmware update). Settings are kept.
+
+## Testing
+
+Ringtone detection is tested on 31 recordings in `data/samples/`, all derived from the real intercom ringtone in `data/` (the script `tools/make_samples.py` builds them again, identically):
+
+- `ring_*` must be recognised: the original, 40 dB quieter, with white or pink noise as loud as the ring, hard clipping and soft distortion, a small speaker, hum and DC offset, over speech, music, TV and an appliance beep, in a room with echo, and in the middle of 10 s of TV.
+- `noring_*` must not trigger: silence, loud noise, speech, music, TV, steady tones at the ringtone frequencies, the same tones alternating too slowly or too quickly, a ringtone cut after 0.3 s, a door slam, a frequency sweep and two other doorbell sounds.
+
+Two tests use them:
+
+| Command | What it does |
+| --- | --- |
+| `test/run_tests.sh` | Runs the firmware's own detector (`detector.h`) on every recording. Needs only `g++`. Also runs in the GitHub workflow. |
+| `python3 test/device_test.py --host <device IP>` | Plays every recording through the computer's speakers and checks, on port 7777, what the real device does. Place the microphone close to the speakers. |
+
+`python3 tools/snr_sweep.py` measures how loud a background can be before the ring is missed. Results are in `docs/specs.md`.
 
 ## Development
 

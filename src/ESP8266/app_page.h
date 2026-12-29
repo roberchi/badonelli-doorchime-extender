@@ -51,6 +51,8 @@ progress{width:100%}
       <dt>Tone changes</dt><dd id="changes">-</dd>
       <dt>Connected PCs</dt><dd id="pcs">-</dd>
       <dt>Free memory</dt><dd id="memory">-</dd>
+      <dt>iPhone notification</dt><dd id="pushover">-</dd>
+      <dt>Webhook</dt><dd id="webhook">-</dd>
       <dt>Firmware</dt><dd id="version">-</dd>
     </dl>
     <button type="button" class="p" id="test">Test ring</button>
@@ -260,6 +262,8 @@ async function poll() {
     $('changes').textContent = s.changes;
     $('pcs').textContent = s.pcs;
     $('memory').textContent = Math.round(s.memory / 1024) + ' kB';
+    $('pushover').textContent = s.pushover;
+    $('webhook').textContent = s.webhook;
   } catch (e) {
     if (e.message === 'login required') return;
     $('wifi').textContent = 'device unreachable';

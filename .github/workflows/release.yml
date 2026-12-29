@@ -18,6 +18,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Runs the firmware's ringtone detector on the recordings in data/samples.
+  detector-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: test/run_tests.sh
+
   firmware:
     runs-on: ubuntu-latest
     steps:
@@ -90,7 +97,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [firmware, windows]
+    needs: [detector-tests, firmware, windows]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

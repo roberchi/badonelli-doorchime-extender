@@ -5,11 +5,18 @@ Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
 ## Unreleased
 
 ### Added
+- Recognition tests: 31 recordings in `data/samples/` (built by `tools/make_samples.py` from the real ringtone, with noise, distortion, echo and background sounds), `test/run_tests.sh` (firmware detector on a PC, also run by the workflow), `test/device_test.py` (plays them to the real board) and `tools/snr_sweep.py` (noise tolerance).
+- `docs/specs.md` updated with the real test results and known limits; README sections on testing and on the unsigned Windows package.
 - MIT `LICENSE`, and the author contact in the README.
 - Root `README.md` describing the project.
 - Each GitHub release now carries both the firmware `.bin` and the Windows zip.
 - `password.txt` is ignored by git, for local notes about the portal password.
 - GitHub Actions pipeline (`.github/workflows/release.yml`): builds the firmware and the Windows program on every push and pull request, and on `main` publishes a GitHub release for each component whose version has no release yet.
+
+## [firmware 0.4.0] - 2026-12-29
+
+### Added
+- The portal shows the result of the last Pushover and webhook calls (for example "sent", "rejected (HTTP 400)", "Wi-Fi disconnected"), as the troubleshooting guide already said.
 
 ## [firmware 0.3.0] - 2026-12-29
 

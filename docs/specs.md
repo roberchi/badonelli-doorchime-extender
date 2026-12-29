@@ -31,7 +31,7 @@ The controller is a D1 mini (ESP8266). When it recognises the ringtone, it close
 + D1 mini → Pushover: Wi-Fi
 + D1 mini → Windows PCs, Webhook
 
-The firmware compiles for the D1 mini and passed its tests in an emulator, using a recording of the real intercom. No test on a physical board has been recorded yet; the open checks are listed under Verification.
+The firmware runs on a real D1 mini. Ringtone detection was tested on recordings of the real intercom with added noise, distortion and background sounds, on a PC and on the board. The web portal, over-the-air update and the alert to a Windows PC were also checked on the board. Pushover, the webhook and the relay with the real chime remote have not been tested yet; see Verification.
 
 ## Functional specification
 
@@ -155,7 +155,9 @@ The firmware is an Arduino sketch for ESP8266 core 3.1.2 and needs no extra libr
 | `detector.h` | Ringtone detector, independent of Arduino |
 | `microphone.h` | Microphone input, live levels, strongest-frequency analysis |
 | `notifications.h` | PC alerts, webhook, Pushover |
-| `portal.h` | Web portal and setup network |
+| `portal.h` | Web portal: login, JSON API, setup network, firmware update |
+| `app_page.h` | The portal page (HTML and script), served from flash |
+| `version.h` | Firmware version |
 | `certificates.h` | Root certificates used to verify Pushover |
 
 ### Order of actions
@@ -168,10 +170,10 @@ The relay is released by its own timer, so a slow network cannot hold it closed.
 
 | Resource | Used by the build |
 | --- | --- |
-| Static RAM | 35,612 bytes |
-| Flash | 499,380 bytes |
+| Static RAM | 36,260 bytes |
+| Flash | 518,599 bytes |
 
-The secure connection to Pushover needs a free memory block of at least 19,000 bytes. Below that, the send is skipped and the portal reports it (“memoria insufficiente”).
+The secure connection to Pushover needs a free memory block of at least 19,000 bytes. Below that, the send is skipped and the portal reports it (“insufficient memory”).
 
 ### Settings storage
 
@@ -179,7 +181,7 @@ Settings are saved in flash with a checksum. If the checksum or version does not
 
 ## Configuration parameters
 
-Every setting is edited in the web portal, whose labels are in Italian. The tables give the portal label, its meaning and the default.
+Every setting is edited in the web portal. The tables give the portal label, its meaning and the default.
 
 ### Network
 
@@ -290,7 +292,7 @@ Saving uses the API and the page does not reload, so refreshing the browser neve
 | `/api/logout` | POST | Yes | Forget the token |
 | `/api/form` | GET | Yes | All settings with their values (secrets: only whether set), as JSON |
 | `/api/save` | POST | Yes | Save settings (form-encoded fields); returns `{"ok":…, "message"/"error":…}` |
-| `/api/status` | GET | Yes | Live status as JSON |
+| `/api/status` | GET | Yes | Live status as JSON, including the result of the last Pushover and webhook calls |
 | `/api/networks` | GET | Yes | Nearby Wi-Fi networks as JSON |
 | `/api/test` | POST | Yes | Test ring through every channel |
 | `/api/restart` | POST | Yes | Restart |
@@ -365,47 +367,74 @@ If the device is on an isolated guest or IoT network, the router must allow the 
 
 ## Verification
 
-Detection and firmware logic passed every simulated test. Everything that depends on real hardware is still open.
+Detection was tested on recordings, on a PC and on a real D1 mini. The web portal, the over-the-air update and the alert to a Windows PC were also checked on the board. Pushover, the webhook and the relay with the real chime are not tested yet.
 
-### Tested
+### Test recordings
+
+The folder `data/samples` holds 31 recordings built from the real intercom ringtone by `tools/make_samples.py`: 16 that contain it (`ring_*`, must be recognised) and 15 that do not (`noring_*`, must not). See the README for the list.
 
 | Test | Result |
 | --- | --- |
-| Real intercom recording | Recognised 0.52 s after the ring starts |
-| Recording made 40 dB quieter | Recognised |
-| White or pink noise as loud as the ring | 100 of 100 recognised for each |
-| 20 minutes of noise | No false rings |
-| 15 minutes of random notes | No false rings |
-| Five other two-tone or fixed-tone sounds | No false rings |
-| Portal, saving, access control, setup network | Passed in the emulator |
+| Detector on the 31 recordings, on a PC (`test/run_tests.sh`) | 31 of 31 as expected. The ring is recognised 0.54 s after it starts |
+| Same recordings played through a speaker to the real D1 mini (`test/device_test.py`) | 28 of 30 as expected (one recording is too quiet for a microphone and is skipped). Two ring recordings are missed, see Known limits. No false ring on the 15 other recordings. Recognised 0.6 to 0.7 s after the ring starts |
+| 20 minutes of noise, speech, music and TV at different volumes, no ringtone (PC) | No false rings |
+| Lowering “Minimum purity” to 0.35, on the board | No false rings on the 15 `noring_*` recordings; it did not help with the steady beep |
+
+Noise tolerance, measured on a PC with `tools/snr_sweep.py`: the real ringtone mixed with a background, 10 random mixes each. The ratio compares the ringtone with the background: 0 dB means as loud, −6 dB means the background is twice as loud. Numbers are rings recognised out of 10.
+
+| Background | +5 dB | 0 dB | −3 dB | −6 dB | −9 dB | −12 dB |
+| --- | --- | --- | --- | --- | --- | --- |
+| White noise | 10 | 10 | 6 | 0 | 0 | 0 |
+| Pink noise | 10 | 10 | 10 | 10 | 2 | 0 |
+| Speech | 10 | 10 | 5 | 3 | 0 | 0 |
+| Music | 10 | 10 | 4 | 1 | 0 | 0 |
+| TV | 10 | 10 | 9 | 2 | 0 | 0 |
+
+In short: a ring is reliably recognised while the background is not louder than the ringtone. Place the microphone close to the intercom speaker. The recordings are synthetic imitations of speech, music and TV, not real ones.
+
+### Tested on the real board
+
+| Test | Result |
+| --- | --- |
+| Microphone | Level rises with sound; noise floor about 0.0005; the right channel is picked automatically |
+| Web portal | Login with token, wrong password, lockout after five attempts, settings form, saving with and without valid values, Test ring, logout, session kept after reload (checked in Chrome and with scripts) |
+| Firmware update over Wi-Fi | Installed a build from a GitHub release; settings and Wi-Fi were kept; refused without login |
+| Alert to a Windows PC | The `RING` line arrives on port 7777, from a recording and from Test ring; the toast appears on the PC |
+| Wi-Fi setup from a phone | Worked with the first version of the setup page. The version after the login change (page uses `/api/networks`) is not tested on the board yet |
+
+### Tested only on an emulator or a simulated server
+
+| Test | Result |
+| --- | --- |
 | Power loss, late router, single and double RESET | Passed in the emulator |
 | Webhook and simulated Pushover server | Passed; a false certificate was rejected |
-| Windows program’s network code | Passed against the emulated device |
 
 ### Still to test
 
-- [ ] Microphone and detection on a real D1 mini
-- [ ] Real Wi-Fi, and free memory during a real Pushover send
-- [ ] Pushover delivery and critical alerts on the resident’s iPhone
-- [ ] Windows icon, menu and toast: this code has not yet been compiled with the real Windows libraries
-- [ ] TV and conversation as sources of false rings
-- [ ] Relay coil voltage, and the remote’s range at 5 V and 12 V
+- [ ] Pushover delivery and critical alerts on the resident’s iPhone, and free memory during a real send (postponed)
+- [ ] Webhook with a real receiver (postponed)
+- [ ] Relay with the real chime remote: coil voltage, and the remote’s range at 5 V and 12 V (the relay is not connected yet)
+- [ ] The microphone next to the real intercom, and two days with the TV and conversation in the flat
+- [ ] Setup page on the setup network after the login change (double RESET)
+- [ ] Windows ringtone option and icon on a real PC
 
 ### Known limits
 
 - Only ringtones made of two alternating tones are recognised. A landing doorbell with a different sound is not.
+- A background louder than the ringtone hides it (see the noise table). Echo is tolerated, but two recordings are missed on the board: the ringtone in a room with a strong echo (the tone changes get smeared), and the ringtone with a steady 1 kHz + 2 kHz beep five decibels below it. They pass on the PC and sit at the edge of what the board hears through a speaker.
 - Changing the router or Wi-Fi password needs a visit, unless the new router keeps the same name and password.
 - iPhone alerts missed while Wi-Fi is down are not sent later.
+- The portal login and token travel over plain HTTP, see Security and privacy.
 
 ## Troubleshooting
 
 | Symptom | What to do |
 | --- | --- |
 | Microphone level stays at 0 | Check the microphone wires and its 3.3 V supply |
-| The intercom rings but nothing happens | Move the microphone closer, then lower “Purezza minima” to 0.35 |
-| False rings | Raise “Cambi di tono richiesti” to 8 |
-| Relay always closed | Turn off “Il relay scatta con segnale alto” |
+| The intercom rings but nothing happens | Move the microphone closer, then lower “Minimum purity” to 0.35 |
+| False rings | Raise “Required tone changes” to 8 |
+| Relay always closed | Turn off “Relay activates with a high signal” |
 | Relay clicks but the chime is silent | Check the button wires and the remote’s supply and range |
-| No iPhone alert | Read “Notifica iPhone” on the portal page: it shows the last result |
+| No iPhone alert | Read the row “iPhone notification” on the portal page: it shows the last result |
 | Windows icon stays grey | Enter the device’s IP address in the program instead of `intercom.local` |
 | Portal password forgotten | Upload again from Arduino IDE with Erase Flash set to “All Flash Contents”, then set up from the start |
