@@ -131,4 +131,4 @@ Tested on a real D1 mini with a recording of the intercom: ringtone detection, t
 
 Released under the [MIT License](LICENSE).
 
-Author: Roberto Chinelli, <roberto.chinelli@gmail.com>.
+Author: Roberto Chinelli. For questions or problems, open an [issue](../../issues).

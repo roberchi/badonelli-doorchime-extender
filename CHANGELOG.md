@@ -7,7 +7,7 @@ Firmware and Windows program are versioned separately. Rules are in `CLAUDE.md`.
 ### Added
 - Recognition tests: 31 recordings in `data/samples/` (built by `tools/make_samples.py` from the real ringtone, with noise, distortion, echo and background sounds), `test/run_tests.sh` (firmware detector on a PC, also run by the workflow), `test/device_test.py` (plays them to the real board) and `tools/snr_sweep.py` (noise tolerance).
 - `docs/specs.md` updated with the real test results and known limits; README sections on testing and on the unsigned Windows package.
-- MIT `LICENSE`, and the author contact in the README.
+- MIT `LICENSE`, and the author name in the README.
 - Root `README.md` describing the project.
 - Each GitHub release now carries both the firmware `.bin` and the Windows zip.
 - `password.txt` is ignored by git, for local notes about the portal password.
